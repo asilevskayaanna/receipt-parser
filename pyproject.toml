@@ -1,0 +1,9 @@
+[project]
+name = 'receipt-parser'
+version = '0.1.0'
+description = 'Print gas used and log counts from transaction receipts.'
+authors = [{ name = 'Tessa Parker' }]
+requires-python = '>=3.10'
+
+[project.scripts]
+receipt = 'receipt_parse:main'
