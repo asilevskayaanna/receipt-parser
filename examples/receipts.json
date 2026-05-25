@@ -1,0 +1,25 @@
+{
+  "receipts": [
+    {
+      "transactionHash": "0xaaa111",
+      "status": "0x1",
+      "gasUsed": "0x5208",
+      "logs": [
+        {"index": 0},
+        {"index": 1}
+      ]
+    },
+    {
+      "transactionHash": "0xbbb222",
+      "status": "0x0",
+      "gasUsed": "0x1f4",
+      "logs": []
+    },
+    {
+      "transactionHash": "0xccc333",
+      "status": "0x1",
+      "gasUsed": "0x9c40",
+      "logs": [{"index": 0}]
+    }
+  ]
+}
