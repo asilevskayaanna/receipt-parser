@@ -1,13 +1,18 @@
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from receipt_parse import (
     ReceiptError,
+    ReceiptSummary,
     format_receipt,
     load_receipts,
+    main,
     parse_receipt,
+    receipt_to_dict,
     select_receipts,
 )
 
@@ -121,6 +126,63 @@ class SelectionAndFormatTests(unittest.TestCase):
     def test_format_line(self):
         line = format_receipt(self.receipts[0])
         self.assertEqual(line, '0xaaa status=ok gas=21000 logs=1')
+
+    def test_receipt_to_dict(self):
+        payload = receipt_to_dict(self.receipts[1])
+        self.assertEqual(payload['status'], '0x0')
+        self.assertEqual(payload['gasUsed'], 500)
+        self.assertEqual(payload['logCount'], 0)
+
+
+class CliTests(unittest.TestCase):
+    def _write_temp(self, payload):
+        handle = tempfile.NamedTemporaryFile('w', suffix='.json', delete=False)
+        self.addCleanup(Path(handle.name).unlink, missing_ok=True)
+        with handle:
+            json.dump(payload, handle)
+        return Path(handle.name)
+
+    def test_cli_prints_lines(self):
+        path = self._write_temp(SAMPLE_RECEIPTS)
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            code = main([str(path)])
+        self.assertEqual(code, 0)
+        self.assertIn('0xaaa status=ok', stdout.getvalue())
+
+    def test_cli_failed_only(self):
+        path = self._write_temp(SAMPLE_RECEIPTS)
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            code = main([str(path), '--failed-only'])
+        self.assertEqual(code, 0)
+        self.assertNotIn('0xaaa', stdout.getvalue())
+        self.assertIn('0xbbb status=failed', stdout.getvalue())
+
+    def test_cli_json_output(self):
+        path = self._write_temp(SAMPLE_RECEIPTS)
+        stdout = io.StringIO()
+        with redirect_stdout(stdout):
+            code = main([str(path), '--json'])
+        self.assertEqual(code, 0)
+        payload = json.loads(stdout.getvalue())
+        self.assertEqual(payload[0]['transactionHash'], '0xaaa')
+        self.assertEqual(payload[1]['status'], '0x0')
+
+    def test_cli_missing_file(self):
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = main(['/definitely/not/here.json'])
+        self.assertEqual(code, 2)
+        self.assertIn('error:', stderr.getvalue())
+
+    def test_cli_invalid_receipt(self):
+        path = self._write_temp({'transactionHash': '0xabc'})
+        stderr = io.StringIO()
+        with redirect_stderr(stderr):
+            code = main([str(path)])
+        self.assertEqual(code, 2)
+        self.assertIn('error:', stderr.getvalue())
 
 
 if __name__ == '__main__':

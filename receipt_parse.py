@@ -122,6 +122,16 @@ def format_receipt(receipt: ReceiptSummary) -> str:
     )
 
 
+def receipt_to_dict(receipt: ReceiptSummary) -> dict[str, Any]:
+    '''Convert a summary to a JSON-serializable mapping.'''
+    return {
+        'transactionHash': receipt.tx_hash,
+        'status': '0x1' if receipt.status else '0x0',
+        'gasUsed': receipt.gas_used,
+        'logCount': receipt.log_count,
+    }
+
+
 def build_parser() -> argparse.ArgumentParser:
     '''Build the command-line parser.'''
     parser = argparse.ArgumentParser(
@@ -133,6 +143,12 @@ def build_parser() -> argparse.ArgumentParser:
         '--failed-only',
         action='store_true',
         help='show only receipts with a failed status',
+    )
+    parser.add_argument(
+        '--json',
+        action='store_true',
+        dest='as_json',
+        help='print summaries as JSON',
     )
     return parser
 
@@ -146,6 +162,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f'error: {exc}', file=sys.stderr)
         return 2
     selected = select_receipts(receipts, failed_only=args.failed_only)
+    if args.as_json:
+        payload = [receipt_to_dict(receipt) for receipt in selected]
+        print(json.dumps(payload, indent=2))
+        return 0
     if not selected:
         print('no receipts matched', file=sys.stderr)
         return 0
